@@ -151,6 +151,26 @@ Device name `TIGA-1`. Service `4fafc201-1fb5-459e-8fcc-c5c9c331914b`. Characteri
 | 17–18 | Taps (u16) |
 | 19 | Status bits: b0 MPU, b1 MAX, b2 BMP, b3 piezo, b4 flash log |
 
+### 5.4 Firmware v9 (proto6, December 2026)
+
+`proto6/tiga_main_v9/` is the verification build. `proto5/` stays as it was. The pin map,
+I2C addresses and sensor algorithms are unchanged. What changed:
+
+- Flash log at **1 Hz** with extra columns: session id, reboot counter, free and minimum
+  heap, battery voltage (`bat_v` with `BAT_V_CAL`), raw IR, lat/lng, cadence, piezo peak,
+  BLE sequence. `#` marker lines for boot, session reset, floor up/down, fall candidates
+  and WiFi export. Cap 4 MB (about 8 h at 1 Hz).
+- MPU6050 and piezo sampled at **50 Hz** (20 ms), slow sensors stay at 10 Hz, MAX30102
+  FIFO still drained at its true 100 Hz. Steps need the 50 Hz rate to resolve a 0.5 s step.
+- Floors no longer buzz the motor; the event is a log marker.
+- A second BLE characteristic (`beb5483f-...`) carries a 16-byte diagnostics packet:
+  sequence number, heap KB, minimum heap KB, reboots, session, cadence. Protocol byte 16
+  is now 9. The 20-byte data packet is unchanged in layout.
+- **WiFi CSV export** (`tiga_http.h`): MENU, Export WiFi (or serial `w`) joins the home
+  WiFi and serves `/`, `/log.csv`, `/status` on port 80. Any button stops it.
+
+The field test checklist is in `../../tests/FIELD_TEST_PROTOCOL.md`.
+
 ## 6. Phone app
 
 The app is `app-pwa/v06/index.html`, one file of plain JavaScript with a manifest and a service worker. It runs in a browser and installs to the home screen.
@@ -243,6 +263,7 @@ Order of work: clean up the app, run hardware and software tests, draw the schem
 | Date | Change |
 |---|---|
 | 2026-11-27 | First version. Covers Proto 5, firmware v8, PWA v2 (app-pwa/v06). |
+| 2026-12-17 | Section 5.4 added: firmware v9 (proto6) and the field test protocol. App v07 follows the brand and adds Session review. |
 
 ## References
 
