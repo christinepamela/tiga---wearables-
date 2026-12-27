@@ -168,9 +168,9 @@ The palette is intentionally restrained. If everything is highlighted, nothing i
 #### Typography
 - System font stack (San Francisco on iOS, Roboto on Android, Segoe UI on Windows), as in the April app versions (v01-v04). Renders best on each platform's native rendering engine.
 - Three weights only: 400 regular (body), 500 medium (labels, tabs, chips, secondary controls), 600 semibold (headings, primary buttons, important numbers). No 700/800 and no 650 — Windows Segoe UI renders 650 as full bold. Exact scale and rules live in [`brand.md`](brand.md).
-- Base size 16px — comfortable for 50-year-old eyes without being patronizingly large.
-- Important numbers (heart rate, steps) are large (24-52px) and semibold for at-a-glance reading; size does the work, not heavy weight.
-- Labels and metadata are small (11-13px), medium weight and muted.
+- Two base sizes: regular 16px, large 20px, scaling one rem-based scale (see `brand.md` for the full table).
+- Important numbers (heart rate, steps) are large (24-38px regular, 30-48px large) and semibold for at-a-glance reading; size does the work, not heavy weight.
+- Labels and metadata are small (12-13px regular), medium weight and muted.
 - Line height 1.25 for headings, 1.4-1.5 for body text. Density of medical apps is uncomfortable.
 
 #### Spacing
@@ -262,7 +262,7 @@ If unsure, build it and look at it for a day. Often the answer becomes obvious i
 
 ---
 
-Brand (colours, fonts, logo) now lives in [`BRAND.md`](BRAND.md). This document holds the reasoning; that one holds the assets.
+Brand (colours, fonts, logo) now lives in [`brand.md`](brand.md). This document holds the reasoning; that one holds the assets.
 
 ---
 

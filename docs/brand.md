@@ -30,7 +30,21 @@ Wordmark: Söhne or Inter (to confirm).
 
 Never use 700/800, and never use intermediate weights such as 650: Segoe UI on Windows has no 650, so the browser renders it as full Bold and the whole app looks fat.
 
-**Scale (16 px base; 20 px in large mode):** page title 1.6 rem (~26 px), card heading 1.1 rem, body 1 rem, labels 12 px uppercase muted with 0.5 px tracking, hero numbers 1.5-2.4 rem, small meta 13 px. Line height 1.25 for headings, 1.5 for body. Letter-spacing tight (-0.01 em) on the page title only; 0.04-0.5 px on small uppercase labels; normal elsewhere.
+**Sizes - two base sizes, one rem scale.** Regular mode sets the root to **16 px**; large mode sets the root to **20 px**, so every size below grows with it. These numbers are the v07 app scale (confirmed Dec 2026).
+
+| Element | Weight | Regular (16 px base) | Large (20 px base) |
+|---|---|---|---|
+| Page title (h1) | 600 | 1.6 rem (26 px) | 1.6 rem (32 px) |
+| Card heading (h2) | 600 | 1.1 rem (18 px) | 1.1 rem (22 px) |
+| Sub-heading (h3) | 600 | 1 rem (16 px) | 1 rem (20 px) |
+| Body text | 400 | 1 rem (16 px) | 1 rem (20 px) |
+| At-a-glance numbers (tile value) | 600 | 1.5 rem (24 px) | 1.5 rem (30 px) |
+| Big countdown / tap counter | 600 | 2.4 rem (38 px) | 2.4 rem (48 px) |
+| Labels, tabs, chips, list titles | 500 | 0.72-0.82 rem (12-13 px) | 0.72-0.82 rem (14-16 px) |
+| Small meta, captions | 400 | 0.75-0.82 rem (12-13 px) | 0.75-0.82 rem (15-16 px) |
+| Uppercase section labels | 500 | 0.72 rem (12 px) | 0.72 rem (14 px) |
+
+Line height 1.25 for headings, 1.5 for body. Letter-spacing tight (-0.01 em) on the page title only; 0.04 em on small uppercase labels; normal elsewhere. Nothing below 0.72 rem (about 12 px in regular mode). Size and colour carry emphasis, never weight above 600.
 
 ## Logo
 Not made yet.
