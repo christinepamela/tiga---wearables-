@@ -171,6 +171,31 @@ I2C addresses and sensor algorithms are unchanged. What changed:
 
 The field test checklist is in `../../tests/FIELD_TEST_PROTOCOL.md`.
 
+### 5.5 Firmware v10 (proto7, December 2026)
+
+`proto7/tiga_main_v10/` carries the session-4 review fixes (steps 1-2). `proto6/` stays
+as it was. The pin map, the sensors and the 20-byte packet layout are unchanged; byte 16
+is now 10.
+
+- **Honest SOS and fall screens.** Choosing SOS in the menu or letting the fall confirm
+  countdown run out now sets an alert state (`ALERT_SOS` / `ALERT_FALL`) and logs
+  `sos_request` / `fall_alert`. Status byte bits: b5 = SOS active, b6 = fall alert
+  active, b7 = confirmed by the phone. A new write characteristic
+  `beb54840-36e1-4688-b7f5-ea07361b26a8` accepts 1 byte from the app: 1 = SOS confirmed,
+  2 = fall confirmed. The app writes it only after Telegram accepted the message
+  (`alert_ack` in the log). Until then the screen says "not confirmed - call family
+  now"; with no phone it says "no phone connected - call family now / your family has
+  NOT been told". Dismissing clears the alert (`alert_dismissed`).
+- **Piezo peak hold.** `piezo_pk` is now the highest delta since the previous log row
+  (reset on each row), instead of a value that decayed 10% per 50 Hz sample.
+- **Wake is not a reboot.** A `RTC_DATA_ATTR` flag set before deep sleep makes the next
+  boot keep the boot counter and write `# wake` instead of `# boot`.
+- **Log size cached in RAM** so the 1 Hz row does not open the file twice a second.
+- **Backlight PWM dim.** The clock and health screens dim to duty 32/255 (5 kHz) after
+  10 s without a button press; any press, or any other screen, is full. This makes the
+  "screen dimmed" current-draw state real for C2/C3.
+- **`/status`** adds `fw: 10`, `alert` and `acked`. `[JSON]` adds `alert` and `ack`.
+
 ## 6. Phone app
 
 The app is `app-pwa/v06/index.html`, one file of plain JavaScript with a manifest and a service worker. It runs in a browser and installs to the home screen.
@@ -264,6 +289,7 @@ Order of work: clean up the app, run hardware and software tests, draw the schem
 |---|---|
 | 2026-11-27 | First version. Covers Proto 5, firmware v8, PWA v2 (app-pwa/v06). |
 | 2026-12-17 | Section 5.4 added: firmware v9 (proto6) and the field test protocol. App v07 follows the brand and adds Session review. |
+| 2026-12-27 | Section 5.5 added: firmware v10 (proto7) and app v08 - honest SOS/fall alert handshake (BLE ack characteristic), piezo peak hold, wake is not a reboot, log-size cache, PWM screen dim. |
 
 ## References
 

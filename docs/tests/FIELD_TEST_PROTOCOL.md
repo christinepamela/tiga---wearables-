@@ -1,6 +1,6 @@
 # TIGA field test protocol (pre-PCB gate)
 
-Christine Pamela · December 2026 · Firmware v9 (`proto6/`) · App v07 (`app-pwa/v07/`)
+Christine Pamela · December 2026 · Firmware v10 (`proto7/`) · App v08 (`app-pwa/v08/`)
 
 This is the checklist that decides whether the breadboard prototype is good enough
 to freeze into a PCB schematic and BOM. Run the same route **twice**. One good walk
@@ -14,11 +14,11 @@ TIGA is a wellness tracker, not a medical device. Nothing here is a clinical tes
 
 | Item | For | Notes |
 |---|---|---|
-| Watch (breadboard, v9 firmware, on battery) | every test | Flash log on, screen on |
+| Watch (breadboard, v10 firmware, on battery) | every test | Flash log on, screen on |
 | DT 830B multimeter | battery voltage, current draw | DC volts for the cell, mA for current |
 | Fingertip oximeter or phone-camera pulse app | reference heart rate | Or count your pulse for 60 s |
 | Someone to count steps, or a counted route | step ground truth | 100 steps measured with a tape or counted aloud |
-| Phone with the TIGA app (v07) and home WiFi | loading the log | Bluefy for live BLE, any browser for the log |
+| Phone with the TIGA app (v08) and home WiFi | loading the log | Bluefy for live BLE, any browser for the log |
 | Laptop with Chrome or Edge (optional) | USB dump | Firefox has no Web Serial; use WiFi export |
 
 The MAX30102 is on the breadboard, so heart rate is measured **finger-on-sensor**
@@ -29,17 +29,17 @@ wrist result is still open until a case exists.
 
 ## 2. Before the first walk
 
-1. **Flash v9** from `proto6/tiga_main_v9/` (copy `proto6/tiga_secrets.example.h` to
+1. **Flash v10** from `proto7/tiga_main_v10/` (copy `proto7/tiga_secrets.example.h` to
    `tiga_secrets.h` with the WiFi name and password first; it is never committed).
    Board: LilyGO T-Display-S3, 16M flash / 3MB APP + 9.9MB FATFS, USB CDC on boot.
 2. **Battery calibration.** Plug USB in, read the multimeter on the cell, and compare
    with `bat_v` in the Serial Monitor summary or the log. Set `BAT_V_CAL` in
-   `tiga_main_v9.ino` so they agree (example: meter 3.90 V, log 3.75 V -> `1.04`).
+   `tiga_main_v10.ino` so they agree (example: meter 3.90 V, log 3.75 V -> `1.04`).
    Re-flash. Write the two numbers below.
 3. **Clear the log and start a fresh session:** hold BTN2 for 3 seconds (screen shows
    SESSION RESET). That also clears the flash log and bumps the session id.
-4. **Check the watch boots clean:** Serial Monitor 115200 shows `[TIGA] v9 boot
-   complete`, `[LOG] ready`, `[BLE] Advertising as TIGA-1 (protocol v9)`.
+4. **Check the watch boots clean:** Serial Monitor 115200 shows `[TIGA] v10 boot
+   complete`, `[LOG] ready`, `[BLE] Advertising as TIGA-1 (protocol v10)`.
 5. Charge the pack to full. Note the start voltage.
 
 ```
@@ -72,7 +72,7 @@ look wrong. A bad walk with notes is still useful data.
    The watch joins the home WiFi and shows an address like `http://192.168.1.23`.
 2. On the phone (or laptop): open that address in the browser. Tap **Download log
    (CSV)**. The file is named `tiga_log_s<session>_b<boot>.csv`.
-3. Open the TIGA app (v07) -> **Review** tab -> **Open a saved log** -> pick the CSV.
+3. Open the TIGA app (v08) -> **Review** tab -> **Open a saved log** -> pick the CSV.
    (Or paste the address into the Watch WiFi box and tap Fetch; if the browser blocks
    a secure page reading a home address, use the link in the dialog instead.)
 4. To stop the export: press either button on the watch. WiFi switches off.
@@ -109,10 +109,12 @@ Each test has a line to hit. A test passes only if the number is written down.
 | C4 | Charge check, 10 min from 3.4 V | USB-C, hand or IR check on board | Under 45 C, current recorded |
 | D1 | BLE session 45 min (Bluefy) | App -> System -> Connect Bluetooth | 0 disconnects; BLE seq: 0 lost (shown on the System card) |
 | D2 | Log scan for reboots and heap | Review page, Pass lines | Reboots 0; lowest heap >= 50 KB |
-| D3 | Button wake from sleep | Hold BTN1 3 s to sleep, press again | Wakes on first press |
+| D3 | Button wake from sleep | Hold BTN1 3 s to sleep, press again | Wakes on first press. v10 logs a `# wake` marker and does not count it as a reboot |
 | E1 | Piezo vs walking | Log `piezo_pk` column and `taps` | Walking peak vs a deliberate tap are separable (record both numbers). If not, the piezo leaves the PCB |
 
 Record each result in the table below (Pass / Fail + the number).
+
+**Before the walk, one quick alert check (v10).** With the app open on the phone and Telegram set up, choose MENU -> SOS on the watch. The phone must send the message, then the watch changes to "Your family has been notified." Close the app (or turn Bluetooth off) and choose SOS again: the watch must say "No phone connected - CALL FAMILY NOW", never that help is coming. Dismiss with BTN2. The log shows `sos_request` and, once the phone confirmed, `alert_ack`.
 
 ---
 
@@ -125,7 +127,7 @@ Record with USB unplugged.
 
 | State | How to get the state | Measured mA |
 |---|---|---|
-| Screen dimmed / clock | Wait for the partial update, screen as normal |  |
+| Screen dimmed / clock | Wait 10 s on the clock screen without pressing a button (v10 dims the backlight to 32/255); press a button to return to full |  |
 | Screen on, active | Menu open |  |
 | BLE + all sensors, no GPS | Normal running, phone connected |  |
 | GPS on, fix | Outdoors with satellite lock |  |
