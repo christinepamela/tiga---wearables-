@@ -20,18 +20,18 @@ Start with the docs. Then look at the newest folder of each kind.
 | Folder | What is inside |
 |---|---|
 | `proto1` to `proto4` | Earlier firmware attempts. Kept for history. |
-| `proto5` to `proto6` | Earlier firmware builds (v8 and v9). Kept for history. |
-| `proto7` | Current firmware (v10). |
-| `app-pwa/v01` to `v07` | Earlier phone app versions, one folder per version. |
-| `app-pwa/v08` | Current phone app (v08). |
+| `proto5` to `proto7` | Earlier firmware builds (v8, v9, v10). Kept for history. |
+| `proto8` | Current firmware (v11). |
+| `app-pwa/v01` to `v08` | Earlier phone app versions, one folder per version. |
+| `app-pwa/v09` | Current phone app (v09). |
 
 Folders are never edited after a newer one replaces them, so you can see how it grew.
 
 ## Running it
 
-The step-by-step build is section 10 of the architecture paper. In short: wire the parts, upload `proto7/tiga_main_v10/tiga_main_v10.ino` with the Arduino IDE, then open the app in Chrome (or Bluefy on iPhone) and connect.
+The step-by-step build is section 10 of the architecture paper. In short: wire the parts, upload `proto8/tiga_main_v11/tiga_main_v11.ino` with the Arduino IDE, then open the app (https://christinepamela.com/tiga/v09/) in Chrome or Edge (or Bluefy on iPhone) and connect.
 
-WiFi details go in `proto7/tiga_main_v10/tiga_secrets.h`, which is not in this repo. Copy `proto7/tiga_secrets.example.h` and fill it in.
+WiFi details go in `proto8/tiga_main_v11/tiga_secrets.h`, which is not in this repo. Copy `proto8/tiga_secrets.example.h` and fill it in.
 
 ## Status
 

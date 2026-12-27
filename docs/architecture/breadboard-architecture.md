@@ -1,5 +1,5 @@
 # TIGA: A Wrist-Worn Health Tracker for Older Adults (Breadboard Architecture)
-### Breadboard architecture: the pre-PCB prototype (Proto 5, firmware v8)
+### Breadboard architecture: the pre-PCB prototype (Proto 8, firmware v11, app v09)
 
 Christine Pamela · Selangor, Malaysia · November 2026
 Status: living document. New sections are added as the build grows. Revision log at the end.
@@ -14,7 +14,7 @@ TIGA does not measure glucose. It is not a medical device.
 
 ## 1. Purpose
 
-The wearer should feel capable and calm. The family should feel reassured without having to ask. That means the watch shows the time and the major readings at a glance, raises an alert on a fall or a sustained abnormal heart rate, and keeps a record the wearer can show a doctor. The design rules are in `../design.md`. This paper covers how the machine works.
+The wearer should feel capable and calm. The family should feel reassured without having to ask. That means the watch shows the time and the major readings at a glance, raises an alert on a fall or a sustained abnormal heart rate, and keeps a record the wearer can show a doctor. The fall alert is new (v11) and has only been tuned on mattress drops so far: do not rely on it yet (sections 5.6 and 7). The design rules are in `../design.md`. This paper covers how the machine works.
 
 The watch works as a digital watch on its own, but it is meant to be paired with the phone app. The phone holds the history, the reports and the family alerts. The watch holds the sensors.
 
@@ -52,7 +52,7 @@ Nothing goes through a cloud server owned by TIGA. The Telegram bot token and ch
 
 How each sensor works, in one line each:
 
-- **MPU6050** measures acceleration on three axes. Steps are peaks in the acceleration magnitude. A fall is a spike followed by stillness. Stable means little movement for a while.
+- **MPU6050** measures acceleration on three axes. Steps are peaks in the acceleration magnitude. A fall in v11 is a free fall, then an impact, then stillness near 1 g. Stable means little movement for a while.
 - **BMP280** measures air pressure. Pressure falls about 12 Pa per metre of climb, so a change in pressure gives a change in height, and a run of changes gives floors.
 - **MAX30102** shines red and infrared light into the finger or wrist and measures how much comes back. Each heartbeat pulses the blood volume, so the infrared signal ripples at the pulse rate. Oxygenated and deoxygenated blood absorb red and infrared differently, and the ratio of the two gives SpO2.
 - **NEO-6M** listens to satellites and reports position, time and satellite count. It needs sky. Indoors it usually has no fix.
@@ -74,11 +74,11 @@ How each sensor works, in one line each:
 | GPS RX from module TX | 44 | |
 | Piezo A0 | 01 | ADC1 channel 0 |
 | BTN1 (scroll) | 21 | hold 3 s: sleep. Also the wake pin |
-| BTN2 (select) | 16 | hold 3 s: session reset. Both together: export |
+| BTN2 (select) | 16 | hold 3 s twice: clear log (session reset, v11 asks twice). Both together: export |
 | Buzzer | 13 | through 100 Ω |
 | Vibration motor | 12 | through 1 kΩ to the 2N2222 base |
 | LCD power | 15 | must be HIGH when running on battery |
-| Backlight | 38 | HIGH is on |
+| Backlight | 38 | HIGH is on; PWM dim after 10 s idle since v10 |
 | Battery sense | 04 | internal divider, ADC |
 
 Older notes in the repo give the piezo as GPIO02. The firmware uses GPIO01 (`#define PIEZO_PIN 1`). GPIO01 is correct.
@@ -100,13 +100,14 @@ The LiPo plugs into the T-Display's battery connector. A slide switch sits in th
 
 ## 5. Firmware
 
-Firmware v8 lives in `proto5/`. It is an Arduino sketch plus four headers.
+Current firmware is **v11** in `proto8/tiga_main_v11/` (section 5.6). It is an Arduino sketch plus four headers. Earlier versions stay in their own folders (`proto5/` v8, `proto6/` v9, `proto7/` v10) and are described in 5.4 and 5.5. The behaviour notes in 5.1 are the v11 ones.
 
-| File | Job |
+| File | Job (v11) |
 |---|---|
-| `tiga_main_v8.ino` | Setup, sensor loops, screen, alarms, serial output |
-| `tiga_ble.h` | BLE service and the 20-byte packet |
-| `tiga_log.h` | CSV log in flash (FFat), one row every 10 s |
+| `tiga_main_v11.ino` | Setup, sensor loops, fall and heart-rate alarms, screen, serial output |
+| `tiga_ble.h` | BLE service: 20-byte data packet, 16-byte diag packet, ack characteristic |
+| `tiga_log.h` | CSV log in flash (FFat), one row every second, `#` markers |
+| `tiga_http.h` | WiFi CSV export behind a 4-digit code |
 | `tiga_persist.h` | Snapshot to NVS every 60 s, dumped at boot |
 | `tiga_secrets.h` | WiFi name and password. Never committed. Copy from `tiga_secrets.example.h` |
 
@@ -116,10 +117,10 @@ Firmware v8 lives in `proto5/`. It is an Arduino sketch plus four headers.
 - **Heart rate.** The MAX30102 FIFO is drained at 100 Hz. Beats are found with SparkFun's `checkForBeat`. The sensor's built-in averaging is off (`sampleAverage = 1`) because setting it to 4 stopped beat detection.
 - **Worn.** The watch counts as worn when the infrared level stays above 20000 for 3 seconds.
 - **SpO2.** Computed as 110 − 25R over a window of 400 samples, re-evaluated every 100 samples. R is the red-to-infrared ratio. This is a rough linear approximation and is not calibrated.
-- **Heart rate alarm.** A time-based emergency after 15 seconds of abnormal rate.
-- **Falls.** A suspected fall is logged as `[FALL?]` and counted.
+- **Heart-rate alarm (v11).** One rule shared with the phone app: below 45 bpm for 30 s, or above 140 bpm for 30 s while not walking (cadence under 60 steps/min). Logs `# hr_emergency`.
+- **Falls (v11).** Free fall (below 0.45 g for 80 ms), then an impact (at least 2.0 g within 2 s), then stillness near 1 g (|g - 1.0| under 0.20 for 1.5 s within 5 s) shows the "Are you OK?" countdown and flags the phone. Events are logged as `# fall_freefall`, `# fall_impact`, `# fall_candidate_confirm` or `# fall_candidate_ignored`. Impact spikes without a free fall never alert.
 - **Serial.** A text summary plus one `[JSON]` line every 5 seconds.
-- **Storage.** The flash log can be dumped over USB by sending `d` on the serial port. The NVS snapshot is printed at boot.
+- **Storage.** The flash log is dumped over USB (`d`), served over WiFi (Export WiFi, needs the 4-digit code), and saved to FFat. The NVS snapshot is printed at boot.
 
 ### 5.2 Build settings
 
@@ -130,7 +131,7 @@ Firmware v8 lives in `proto5/`. It is an Arduino sketch plus four headers.
 
 ### 5.3 The BLE packet
 
-Device name `TIGA-1`. Service `4fafc201-1fb5-459e-8fcc-c5c9c331914b`. Characteristic `beb5483e-36e1-4688-b7f5-ea07361b26a8`. One notification per second, 20 bytes.
+Device name `TIGA-1`. Service `4fafc201-1fb5-459e-8fcc-c5c9c331914b`. Data characteristic `beb5483e-36e1-4688-b7f5-ea07361b26a8` (20 bytes per second), diag characteristic `beb5483f-...` (16 bytes per second, v9+), ack write characteristic `beb54840-...` (1 byte, v10+; 1 = SOS confirmed, 2 = fall confirmed). The table is the 20-byte data packet.
 
 | Byte | Field |
 |---|---|
@@ -147,9 +148,9 @@ Device name `TIGA-1`. Service `4fafc201-1fb5-459e-8fcc-c5c9c331914b`. Characteri
 | 12 | GPS fix |
 | 13 | Satellites |
 | 14–15 | Pressure × 10 (u16) |
-| 16 | Packet version (8) |
+| 16 | Packet version (11; 8 in proto5) |
 | 17–18 | Taps (u16) |
-| 19 | Status bits: b0 MPU, b1 MAX, b2 BMP, b3 piezo, b4 flash log |
+| 19 | Status bits: b0 MPU, b1 MAX, b2 BMP, b3 piezo, b4 flash log, b5 SOS alert active, b6 fall alert active, b7 active alert confirmed by the phone (b5-b7 since v10) |
 
 ### 5.4 Firmware v9 (proto6, December 2026)
 
@@ -196,31 +197,60 @@ is now 10.
   "screen dimmed" current-draw state real for C2/C3.
 - **`/status`** adds `fw: 10`, `alert` and `acked`. `[JSON]` adds `alert` and `ack`.
 
+### 5.6 Firmware v11 (proto8, December 2026)
+
+`proto8/tiga_main_v11/` carries the rest of the session-4 review (steps 3-5). `proto7/`
+stays as it was. Pin map, I2C addresses, sensor settings and the 20-byte packet layout
+are unchanged; byte 16 is now 11.
+
+- **Fall detection (A3).** The v10 rule needed one reading below 0.5 g 250 ms after the
+  spike, and a person lying still reads about 1 g, so it almost never fired. v11 looks
+  for a **free fall** below 0.45 g held 80 ms, then an **impact** of at least 2.0 g
+  within 2 s, then **stillness** near 1 g (|g - 1.0| under 0.20 for 1.5 s, within 5 s
+  of the impact). Thresholds are one block at the top of the sketch. Markers:
+  `fall_freefall ms=...`, `fall_impact peak=...G`, then `fall_candidate_confirm` or
+  `fall_candidate_ignored`. An impact spike with no free fall before it (above 3.0 g,
+  debounced 3 s) only logs `fall_candidate_ignored`. Still to be tuned on real drops.
+- **One heart-rate alarm rule for watch and app (A8).** Low: below 45 bpm for 30 s.
+  High: above 140 bpm for 30 s while not walking (cadence under 60 steps/min). The
+  watch shows its emergency screen and logs `hr_emergency`; the app sends the family
+  alert for the same condition from the same live data.
+- **Clear log asks twice.** BTN2 3 s on the clock or health screen opens a "Clear the
+  log?" screen; a second 3 s hold within 10 s clears the session and the flash log
+  (BTN1, or a short BTN2 tap, keeps it). This stops an accidental erase (E).
+- **WiFi export code.** Each time the export starts the watch makes a random 4-digit
+  code and shows it on screen. `/`, `/log.csv` and `/status` need `?k=CODE`; without it
+  they show the code prompt or 403. Anyone else on the same WiFi can no longer pull
+  the log and its GPS positions (E).
+- `/status` reports `fw: 11`; `[JSON]` reports `v: 11`. The log file format is the same
+  30 columns as v10.
+
 ## 6. Phone app
 
-The app is `app-pwa/v06/index.html`, one file of plain JavaScript with a manifest and a service worker. It runs in a browser and installs to the home screen.
+The app is `app-pwa/v09/index.html`, one file of plain JavaScript with a manifest and a service worker. It runs in a browser and installs to the home screen. It follows `../brand.md`: dark by default, light option, 16 px base (20 px large), 44 px targets, weights 400/500/600 only.
 
-- **Connection.** Web Bluetooth. Android and desktop use Chrome or Edge. iPhone has no Web Bluetooth in Safari, so it needs the Bluefy browser.
-- **Data.** Every source (live Bluetooth, the USB log, CSV, demo mode) is turned into one record shape, `tiga/1`, so every view works on any source. History is kept as five-minute buckets in the browser's local storage. Demo data is never saved.
-- **Alerts.** SOS is a two-second hold with a ten-second cancel window. Alerts go to a Telegram chat through the Bot API. Telegram answers `/update`, `/status` and `/hr` only while the app is open.
+- **Connection.** Web Bluetooth. Android and desktop use Chrome or Edge; iPhone needs the Bluefy browser. Firefox on a computer has no Web Bluetooth and no Web Serial. The app keeps retrying a dropped link (backing off to 30 s, v09) and tells the family once when the watch has been out of range for 2 minutes.
+- **Data.** Every source (live Bluetooth, the USB log, CSV, demo mode) is turned into one record shape, `tiga/1`, so every view works on any source. History is kept as five-minute buckets in the browser's local storage. Demo data is never saved. Steps and falls that happen during a Bluetooth drop are counted on reconnect; only a session reset on the watch clears the baselines (v09).
+- **Alerts.** SOS is a two-second hold with a ten-second cancel window. Watch SOS and fall alerts are confirmed back to the watch only after Telegram accepted the message (v08+). The heart-rate family alert uses the same rule as the watch: below 45 bpm for 30 s, or above 140 bpm for 30 s while not walking (v09). Telegram answers `/update`, `/status` and `/hr` only while the app is open, and `/hr` refuses a reading older than 60 s (says how old it is instead).
 - **Reports.** CSV, Share, Email and Print.
-- **Self-test.** 36 checks, shown two ways: a plain view for the wearer and a detailed view for the builder. Eight of them need firmware v8.1.
-- **USB log.** Downloaded over Web Serial.
-
-The v2 app does not yet follow `../design.md`. It is too large, too round and too colourful. Fixing that is the next task.
+- **Self-test.** 36 checks, shown two ways: a plain view for the wearer and a detailed view for the builder.
+- **Session review** (v07+, extended in v09). Loads a v9+ log (or a v8-style CSV) and shows a verdict, pass lines, metrics, a timeline and flagged moments. Markers are placed by file order and boot/session; heap is read from bytes as KB; USB download keeps the `#` markers.
+- **USB log.** Downloaded over Web Serial (Chrome or Edge only). WiFi export needs the 4-digit code shown on the watch.
 
 ## 7. What is verified
 
 | Item | State |
 |---|---|
 | v8 compiles, runs, shows readings | Verified |
+| v9 compiles and ran on the breadboard; v10 and v11 compile (42% flash, 17% RAM) | v9 on hardware; v10 app and v11 firmware compile-checked and headless-tested only, not yet on hardware |
+| Fall detection (v11 rule) | Not tested on real drops yet. Tuned only when the 5 mattress drops are logged (B5); do not rely on it |
+| Heart-rate alarm rule shared by watch and app (v11) | Code only, not triggered on hardware |
 | Flash log writes and dumps over USB | Verified |
 | BLE connects from Bluefy to the app | Verified |
 | Heart rate on a finger | Verified, but only on a finger, and spikes are not checked against a reference |
 | Pressure, motion, GPS (outdoors) | Seen working |
 | SpO2 | Plausible numbers, not calibrated |
 | Heart rate on a wrist | Not tested |
-| Fall detection on real falls | Not tested. Expected to miss some |
 | Battery life | Not measured. Estimated 12–18 hours |
 | Telegram alerts end to end | Works while the app is open |
 
@@ -228,7 +258,7 @@ The v2 app does not yet follow `../design.md`. It is too large, too round and to
 
 1. **Wrist signal.** A finger gives a strong optical signal. A wrist gives a much weaker one, and motion adds noise. Everything heart-related must be retested on the wrist.
 2. **SpO2 is not calibrated.** Treat it as a trend, not a measurement.
-3. **Falls.** The detector was tuned on deliberate drops, not real falls.
+3. **Falls.** The v11 detector has only been tried on mattress drops so far and is not tuned on real falls.
 4. **Battery.** Always-on display and a 100 Hz sensor loop are expensive. The target is 24–48 hours.
 5. **Breadboard.** Loose jumpers cause odd faults. One I²C lockup happened. Do not read a glitch as a design flaw before checking the wires.
 6. **Alerts depend on the phone.** If the app is closed or the phone is out of range, nothing is sent.
@@ -260,9 +290,9 @@ The v2 app does not yet follow `../design.md`. It is too large, too round and to
 4. Wire the GPS, piezo, buttons, buzzer and motor driver as in Figure 1 and section 4.
 5. Connect the battery through the slide switch.
 6. Copy `tiga_secrets.example.h` to `tiga_secrets.h` and fill in the WiFi name and password.
-7. Open `proto5/tiga_main_v8.ino` and upload.
-8. Open the serial monitor at the board's default speed. Check that each status bit in the summary is on.
-9. Host `app-pwa/v06/` over HTTPS, open it in Chrome (or Bluefy on iPhone), and tap Connect.
+7. Open `proto8/tiga_main_v11/tiga_main_v11.ino` and upload.
+8. Open the serial monitor at 115200. `[TIGA] v11 boot complete`, `[LOG] ready` and each status bit in the summary should be on.
+9. Host `app-pwa/v09/` over HTTPS (a copy is at https://christinepamela.com/tiga/v09/), open it in Chrome or Edge (or Bluefy on iPhone), and tap Connect.
 10. Press a finger on the MAX30102. After about 3 seconds the watch counts as worn and heart rate appears.
 
 ## 11. Path to PCB
@@ -290,6 +320,7 @@ Order of work: clean up the app, run hardware and software tests, draw the schem
 | 2026-11-27 | First version. Covers Proto 5, firmware v8, PWA v2 (app-pwa/v06). |
 | 2026-12-17 | Section 5.4 added: firmware v9 (proto6) and the field test protocol. App v07 follows the brand and adds Session review. |
 | 2026-12-27 | Section 5.5 added: firmware v10 (proto7) and app v08 - honest SOS/fall alert handshake (BLE ack characteristic), piezo peak hold, wake is not a reboot, log-size cache, PWM screen dim. |
+| 2026-12-27 | Section 5.6 added: firmware v11 (proto8) and app v09 - fall detection free fall/impact/stillness (A3), one shared heart-rate alarm rule (A8), clear-log asks twice, WiFi export 4-digit code, app keeps retries/steps/falls across BLE drops, "No reading yet", stale `/hr` refused, 44 px targets and light-theme contrast, Fetch box removed. Sections 5, 6 and 10 now describe v11/v09; B5 (mattress drops) added to the freeze list. |
 
 ## References
 
