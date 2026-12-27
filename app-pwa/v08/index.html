@@ -1477,7 +1477,7 @@ function init(){
   $('#btnSendUpdate').onclick=async()=>{if(!tgReady()){toast('Set up family updates in System first.');go('system');return;}toast('Sending…');const ok=await tgSend(statusText());toast(ok?'Update sent to your family.':'Could not send. Check your internet and Telegram settings.');};
   setInterval(()=>{renderConn();tapPulse();},1000);setInterval(tick5,5000);setInterval(tgPoll,12000);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)flushNow();else tgPoll();});window.addEventListener('pagehide',flushNow);
-  if('serviceWorker' in navigator&&/^https?:/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});
+  if('serviceWorker' in navigator&&/^https?:/.test(location.protocol))navigator.serviceWorker.register('sw.js?v=4').catch(()=>{});
   matchMedia('(prefers-color-scheme: dark)').addEventListener&&matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(!settings.mode)applyTheme();});
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
